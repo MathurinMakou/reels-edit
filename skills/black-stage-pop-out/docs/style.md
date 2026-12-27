@@ -32,6 +32,7 @@
 | `cam("#a", t, {x, y, scale}, d)` | moves the camera over a scene. Parts with class `free` drift but do not ride it |
 | `letters("#aT", t)` | a title or label arrives, its line or bar with it |
 | `flick` `pop` `rise` `fade` `out` | one part arrives or leaves |
+| `lit("#a .on", t)` `press("#a", t)` | a tile or step lights up, or gives a small push |
 | `draw(".wire", t, d, stagger)` | a line draws itself (`pathLength="1"`) |
 | `count("#n", 240, t, d)` | a number counts up, only on whole finished frames |
 | `type("#k", t, d)` | types the text in `data-text` |
@@ -41,6 +42,17 @@
 A tile with loose rays (`burst`), cards orbiting a tile on an arc of light, a framed glowing wall of posts, a phone zoom with a counter, a chat box (`composer`), a map of tiles and wires
 with a round hub, a scan bar with labels, a sorted grid, a comment bar and a card for the call to action.
 
+More parts in `engine/parts.py`, placed on the usual x 100-980, y 440-1230:
+- `ticket(id, x, y, w, "General Admission", "$49", "Your Event", hot)`: a ticket centred on x, y, dark or in the accent colour with `hot=True`. Two in one spot with `rotateX` make one that flips.
+- `ptile(id, x, y, s, person(w))`: a person on a tile. `lit("#a .on", t)` turns it the accent colour, `press("#a", t)` gives it a small push.
+- `site(id, x, y, w, h, inner)`: a light browser window, with `.btn` buttons and `.ln0` lines of copy. `cursor(w)` clicks in it.
+- `step(id, x, y, w, icon, name, note)`: one channel or workflow step. Join them with `path("hot", d)` inside `svg()`, and `draw` it.
+- `seats(front, rows)`: a seat map under a stage; tween the fill of `.sv` (front rows) and `.sg`. `bubble(w)` is a text message.
+
+## When the speaker has no hat
+Hair can stand higher than a cap, and captions run into it unless the layout gives them room. Set `"tall_hair": true` in `reel.json`. It lowers the speaker in the window, shows graphics
+at 86% (end them by about y 1180), keeps raised hands inside the window, hangs close-ups from the top of the footage and puts a soft glow behind dark hair.
+
 ## Sound
 Voice first. A music bed very low, small ticks on landings, a soft whoosh on each open and close (added for you). -14 LUFS, peak under -1 dBFS.
 
@@ -49,3 +61,7 @@ Voice first. A music bed very low, small ticks on landings, a soft whoosh on eac
 - The kit moves `.cam`, `.world` and the title. Put your own transforms on a child, not on those.
 - `count` and hard swaps belong on whole finished frames (`fr(t)`), or motion blur mixes two states.
 - A chair or wall in the cutout: film with some distance to the wall, or pick another take.
+- A picture with a black background shows as a box on the textured stage. Clip it to its own shape (`clip-path`).
+- Never count a price up through wrong amounts. Show the real one on its word.
+- A highlighter over a page needs the page and the bars in one wrapper with `isolation:isolate`, or it covers the words.
+- Text covered on purpose (a pile of buttons) needs `data-layout-allow-occlusion` on what covers it, or `check` fails.

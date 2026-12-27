@@ -62,3 +62,15 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:var(--bg);font-f
 .hot{fill:none;stroke:var(--acc);stroke-width:7;stroke-linecap:round;filter:drop-shadow(0 0 10px var(--acc))}
 .hub{position:absolute;width:62px;height:62px;border-radius:50%;background:var(--bar);display:flex;align-items:center;justify-content:center;box-shadow:0 0 34px color-mix(in srgb,var(--acc) 60%,transparent)}
 .doc{position:absolute;background:#fff;color:#1b1b1b;border-radius:16px;overflow:hidden;font-family:Grot}
+/* tickets, people, web pages, steps */
+.tkt{display:block;overflow:visible;filter:drop-shadow(0 0 34px rgba(255,255,255,.13))}.tkt.tkh{filter:drop-shadow(0 0 34px var(--acc))}.tktb{fill:#191919;stroke:#fff;stroke-opacity:.62;stroke-width:3}.tkh .tktb{fill:var(--bar);stroke-opacity:.95}
+.tkt text{font-family:Grot;fill:#fff;letter-spacing:-.03em}.tkt .it{font-family:Lockit,serif;font-style:italic;letter-spacing:-.02em}
+.ptile{position:absolute;border-radius:26px;display:flex;align-items:center;justify-content:center;background:#171717;border:3px solid rgba(255,255,255,.55)}.ptile svg,.ptile img{position:relative}
+.ptile .on,.on2{position:absolute;inset:0;border-radius:inherit;background:var(--bar);opacity:0}
+.rowc{position:absolute;background:#141414;border:2.5px solid rgba(255,255,255,.5);overflow:hidden}.rowc .ico{position:absolute;left:20px;top:17px;width:80px;height:80px;border-radius:20px;display:flex;align-items:center;justify-content:center}
+.rowc b{position:absolute;font-weight:720;font-size:38px;letter-spacing:-.035em;white-space:nowrap}.rowc s{position:absolute;text-decoration:none;font-weight:500;font-size:32px;color:#c4c4c4;letter-spacing:-.02em;white-space:nowrap}
+.site{position:absolute;background:#f6f3ee;color:#17130f;border-radius:22px;overflow:hidden;border:3px solid rgba(255,255,255,.9);box-shadow:0 0 70px rgba(255,255,255,.12)}
+.site .bar0{position:absolute;left:0;right:0;top:0;height:56px;background:#e4dfd7}.site .bar0 u{position:absolute;top:19px;width:18px;height:18px;border-radius:50%;background:#bdb6ab}
+.btn{position:absolute;display:flex;align-items:center;justify-content:center;background:var(--bar);color:#fff;font-weight:720;letter-spacing:-.03em;border-radius:14px;white-space:nowrap}
+.ln0{position:absolute;height:14px;border-radius:7px;background:#cfc8bd}
+.podium{left:350px;top:462px;width:380px;height:92px;border-radius:18px 18px 60px 60px;background:#191919;border:3px solid rgba(255,255,255,.75);text-align:center;font-weight:700;font-size:40px;line-height:84px;letter-spacing:-.035em}

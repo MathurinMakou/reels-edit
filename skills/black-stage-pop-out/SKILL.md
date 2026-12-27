@@ -14,7 +14,7 @@ Read `docs/style.md` before writing any scene. `examples/bakery-shorts/` is a fu
 - HyperFrames 0.10.41, fetched with npx on the first build, and an internet connection at build time (the animation library loads from a CDN).
 - Raw **landscape** footage of someone talking, 4K if possible (3840x2160), with some room above the head and the whole thought in it. Retakes are fine. The clips are only read.
 - Disk space: a render writes about 0.55 GB of temporary frames per second of reel, so about 30 GB for 50 s. It stops before it starts if there is too little.
-  `REELS_RENDER_CACHE=/Volumes/Drive/folder` moves most of that to another drive. The frames are deleted when the render is done.
+  `REELS_RENDER_CACHE=/Volumes/Drive/folder` moves them to another drive. The frames are deleted when the render is done.
 - Optional: DeepFilterNet at `~/.cache/deepfilternet-venv/bin/deepFilter` to remove room noise. Without it that step is skipped.
 
 Never add a call to action that was not said on camera.
@@ -27,7 +27,8 @@ Never add a call to action that was not said on camera.
    in `names_said` in `reel.json` first, and they get spelled right.
 2. **Pick the takes** in `reel.json`. `takes`: name -> [clip, first second, last second], the last good try of each sentence, cut in real pauses. `body`: the takes every version shares.
    `versions`: letter -> its hook takes. `names`: letter -> file name. `close_ups`: `[open take, seconds, close take, seconds]`; -0.2 opens just before the take starts.
-   `fix`: words the transcriber mishears, `{"Cloud": "Claude"}`.
+   `fix`: words the transcriber mishears, `{"Cloud": "Claude"}`. No hat and high hair: `"tall_hair": true`. Hold longer after the last word: `"tail": .3`.
+   Pick moments with energy and one clear point. The style does not rescue a flat one.
 3. **Cut.** `$B cut my-reel`. It frames on the face, lifts the exposure, trims dead air, speeds up to 1.08x and prints when each word lands. Fix every note in its table.
 4. **Cutout.** `$B matte my-reel` (a few minutes; run it in the background). Look at `qa/matte_A.jpg`: a clean head, no wall, no chair.
 5. **Captions.** `captions.json` is filled in for you. Keep one or two words a group and fix spelling. The number is how many spoken words the group covers.
@@ -62,7 +63,7 @@ an image tool already connected to Claude. Read `~/.claude/skills/reels-shared/d
 ```
 tools/stage          every step (stage help); tools/stage.py is the code
 tools/texture.py     makes the stage background again, stronger or softer: python3 tools/texture.py 1.3
-engine/              stage.css, stage.js (motion helpers), parts.py (titles, tiles, phones, a chat box)
+engine/              stage.css, stage.js (motion helpers), parts.py (titles, tiles, phones, a chat box, tickets, web pages, steps, a seat map)
 starter/             the plain scene a new project begins with
 docs/style.md        the look, the helpers, what breaks
 assets/              fonts, logos, sounds, the stage texture

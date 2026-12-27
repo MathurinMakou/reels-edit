@@ -216,7 +216,7 @@ def cut():
         t = m
         while t > h and soft[t - 1]: t -= 1
         h = c.get("head", {}).get(k, h / 100); last = k == V[next(v for v in V if k in V[v])][-1]
-        keep[k] = (max(0, int((h - .03) / F)), min(b - a, int(-(-(t / 100 + (.11 if last else .07)) // F))))
+        keep[k] = (max(0, int((h - .03) / F)), min(b - a, int(-(-(t / 100 + (c.get("tail", .11) if last else .07)) // F))))
         i = h * 100
         i = int(i); j = i
         while i < t:                       # pauses left inside the take: keep them or split it
@@ -356,13 +356,18 @@ def spans(c, p):
     return [[round(at(a, x), 4), round(at(b, y), 4) if b else 1e6] for a, x, b, y in c.get("close_ups", []) if a in p["seg"]]
 
 
+# "tall_hair": true in reel.json, for footage with no hat and high hair. The window sits lower, graphics are a little smaller, a close-up keeps room for the caption,
+# and a soft glow parts dark hair from the dark stage
+TALL = (".fit{transform:scale(.86)}#pop{clip-path:inset(0 71px 0 71px)}.back{position:absolute;left:190px;top:1010px;width:700px;height:560px;opacity:.34;background:radial-gradient(closest-side,var(--acc),transparent)}", "WIN.y=1462;BIG.top=1;")
+
+
 def build(vs):
     c = cfg(); P = load("cut/plan.json") or die("run `stage cut` first"); SPD = P["speed"]; C = load("captions.json"); FXD = {}
     for f in glob.glob("assets/audio/*.wav"):
         FXD[os.path.basename(f)[:-4]] = float(out("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f).stdout)
     sys.path[:0] = [os.getcwd(), f"{SK}/engine"]; sys.dont_write_bytecode = True
     import scenes
-    rd = lambda p: open(p, encoding="utf-8").read(); acc = c.get("accent", {"line": "#e8501f", "bar": "#cf420f"})
+    rd = lambda p: open(p, encoding="utf-8").read(); acc = c.get("accent", {"line": "#e8501f", "bar": "#cf420f"}); tall = c.get("tall_hair")
     for v in vs:
         p = P["v"][v]; END = p["dur"]; S = p["seg"]; W = p["words"]; d = f"out/{v}"
         if not os.path.exists(f"assets/v/pop{v}.webm"): die(f"no cut-out for {v}: run `stage matte` first")
@@ -386,10 +391,10 @@ def build(vs):
         au = "\n".join(f'<audio id="fx{i}" src="assets/audio/{n}.wav" data-start="{t:.3f}" data-duration="{min(FXD.get(n, .5), END - t):.3f}" data-volume="{g}" data-track-index="{20 + i % 6}"></audio>' for i, (n, t, g) in enumerate(sorted(snd, key=lambda z: z[1])) if 0 <= t < END - .05)
         if bed(c, END, f"{d}/assets/audio/bed.wav"): au += f'\n<audio id="bed" src="assets/audio/bed.wav" data-start="0" data-duration="{END}" data-volume="1" data-track-index="11"></audio>'
         html = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1080, height=1920"><title>{c["title"]} {v}</title>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script><style>:root{{--acc:{acc["line"]};--bar:{acc["bar"]}}}{rd(SK + "/engine/stage.css")}{getattr(scenes, "CSS", "")}</style></head><body>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script><style>:root{{--acc:{acc["line"]};--bar:{acc["bar"]}}}{rd(SK + "/engine/stage.css")}{TALL[0] if tall else ""}{getattr(scenes, "CSS", "")}</style></head><body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="{END}" data-width="1080" data-height="1920">
 <div id="tex"></div><div id="dots"></div>
-<div id="stage" data-layout-allow-overflow data-layout-allow-overlap>{scenes.scenes(v, at)}</div>
+<div id="stage" data-layout-allow-overflow data-layout-allow-overlap>{'<div class="back"></div>' if tall else ""}{scenes.scenes(v, at)}</div>
 <div id="win" data-layout-allow-overflow><div class="plate"><video id="me" class="clip" src="assets/v/me{v}.mp4" muted playsinline data-start="0" data-duration="{END}" data-track-index="1"></video></div></div>
 <div id="pop" data-layout-allow-overflow><div class="plate"><video id="cut" class="clip" src="assets/v/pop{v}.webm" muted playsinline data-start="0" data-duration="{END}" data-track-index="2"></video></div></div>
 <div id="caps" data-layout-allow-overlap>{cap}</div>
@@ -398,7 +403,10 @@ def build(vs):
 </div><script>
 const V="{v}",S={json.dumps(S)},HEAD={json.dumps(p["head"])},SP={SPD},END={END},CLOSE={json.dumps(cl)},FACE={P["face"]},CAP={json.dumps(p["cap"])};
 {rd(SK + "/engine/stage.js")}
+{TALL[1] if tall else ""}
+{{
 {rd("scenes.js")}
+}}
 finish();</script></body></html>'''
         open(d + "/index.html", "w", encoding="utf-8").write(html); print("built", v, f"{END:.2f} s,", cap.count("class="), "captions,", len(cl), "close-ups")
 
@@ -455,23 +463,26 @@ def sheet(vs):
 # ---------- render ----------
 def render(vs):
     h = hf(); os.makedirs("renders", exist_ok=True); P = load("cut/plan.json")["v"]
-    # the renderer first writes every 240 fps frame of the two videos (0.33 GB a second of reel) and then its own captured frames (0.2 GB a second)
+    # the renderer first writes every 240 fps frame of the two videos (0.33 GB a second of reel) and then its own captured frames (0.2 GB a second). REELS_RENDER_CACHE moves both to another drive
     far = os.environ.get("REELS_RENDER_CACHE"); cache = os.path.abspath(os.path.join(os.path.expanduser(far), os.path.basename(os.getcwd())) if far else "cut/frames")
-    need = 5 + (.2 if far else .55) * max(P[v]["dur"] for v in vs); free = shutil.disk_usage(".").free / 1e9
-    if free < need: die(f"{free:.0f} GB free, this render needs about {need:.0f} GB. Free some space, or set REELS_RENDER_CACHE to a folder on an external drive")
+    if far: os.makedirs(cache, exist_ok=True)
+    need = 5 + .55 * max(P[v]["dur"] for v in vs); free = shutil.disk_usage(cache if far else ".").free / 1e9
+    if free < need: die(f"{free:.0f} GB free{' on the REELS_RENDER_CACHE drive' if far else ''}, this render needs about {need:.0f} GB. Free some space, or set REELS_RENDER_CACHE to a folder on a bigger drive")
+    if far and shutil.disk_usage(".").free < 3e9: die("under 3 GB free next to the project. Free some space first")
     def one(v):
-        d = f"out/{v}"; r = sp.run(h + ["render", "-o", "renders/master.mp4", "-f", "240000/1001", "-q", "delivery", "--skill=hyperframes", "--frames-cache-dir", cache], cwd=d, capture_output=True, text=True); m = d + "/renders/master.mp4"
+        d = f"out/{v}"; m = f"{cache}-master/{v}/master.mp4" if far else os.path.abspath(d + "/renders/master.mp4"); os.makedirs(os.path.dirname(m), exist_ok=True)      # captured frames sit next to the output file
+        r = sp.run(h + ["render", "-o", m, "-f", "240000/1001", "-q", "delivery", "--skill=hyperframes", "--frames-cache-dir", cache], cwd=d, capture_output=True, text=True)
         if r.returncode or not os.path.exists(m): return v, "FAILED " + (r.stderr or r.stdout)[-600:]
         # 8 sub-frames a frame: the middle 4 averaged (180 degree shutter), one kept, a light grain on top; then levelled
         g = -14 - lufs(m)[0]
         ff("-i", m, "-filter_complex", f"[0:v]tmix=frames=4:weights='1 1 1 1',select='eq(mod(n\\,8)\\,5)',setpts=N/(30000/1001)/TB,noise=alls=3:allf=t+u,format=yuv420p[v];[0:a]volume={g:.2f}dB,alimiter=limit=0.86:level=false[a]",
-           "-map", "[v]", "-map", "[a]", "-r", "30000/1001", "-c:v", "libx264", "-crf", "17", "-preset", "slow", "-profile:v", "high", "-pix_fmt", "yuv420p", *CODE, "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-movflags", "+faststart", f"renders/{v}.mp4")
+           "-map", "[v]", "-map", "[a]", "-r", "30000/1001", "-c:v", "libx264", "-crf", "14", "-preset", "slow", "-profile:v", "high", "-pix_fmt", "yuv420p", *CODE, "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-movflags", "+faststart", f"renders/{v}.mp4")
         os.remove(m); return v, "done"
     bad = 0
     with ThreadPoolExecutor(1) as ex:                          # one at a time: two would double the space
         for v, r in ex.map(one, vs): print(v, r, flush=True); bad += r != "done"
     if bad: sys.exit(1)
-    if "--keep" not in sys.argv: shutil.rmtree(cache, ignore_errors=True)
+    if "--keep" not in sys.argv: shutil.rmtree(cache, ignore_errors=True); shutil.rmtree(cache + "-master", ignore_errors=True)
 
 
 def norm(s):

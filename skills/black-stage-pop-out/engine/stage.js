@@ -20,7 +20,7 @@ function speaker(t){
   // jump cuts in the footage hide in one small eased push; a close-up also creeps in the whole time
   let z=1;CUTS.forEach((c,i)=>{const to=i%2?1:1.055,from=i%2?1.055:1;if(t>c-.15)z=lerp(from,to,io((t-c+.15)/.3))});
   let creep=0;for(const[a,b]of CLOSE)if(t>a&&t<b+OPEN)creep=.05*Math.min(1,(t-a)/Math.max(1.5,Math.min(b,END)-a));
-  const s=Math.exp(lerp(Math.log(WIN.s),Math.log(BIG.s),k))*z*(1+creep*k),y=lerp(WIN.y,BIG.y,k);
+  const s=Math.exp(lerp(Math.log(WIN.s),Math.log(BIG.s),k))*z*(1+creep*k),y=BIG.top?Math.max(lerp(WIN.y,FY*s-1,k),1921-(2040-FY)*s):lerp(WIN.y,BIG.y,k);   // BIG.top: a close-up hangs from the top edge of the footage, so the caption keeps its room when the speaker has no hat on; the footage (2040 tall) always reaches the bottom of the frame
   const near=CUTS.reduce((m,c)=>Math.max(m,1-Math.abs(t-c)/.1),0),bl=near>0?near*lerp(3,8,k):0;
   const m=`translate(${(540-FX*s).toFixed(3)}px,${(y-FY*s).toFixed(3)}px) scale(${s.toFixed(5)})`;
   el.p.forEach(e=>{e.style.transform=m;e.style.filter=bl>.05?`blur(${(bl/s).toFixed(2)}px)`:"none"});
@@ -36,6 +36,8 @@ const flick=(q,t,o={})=>{const f=1001/30000;tl.set(q,{opacity:0},0);FL.forEach((
 const rise=(q,t,o={})=>tl.fromTo(q,{y:o.y??46,opacity:0,scale:o.s??1,rotation:o.r??0},{y:0,opacity:1,scale:1,rotation:0,duration:o.d??.5,ease:OUT,stagger:o.g??0,...IN},t);
 const pop=(q,t,o={})=>tl.fromTo(q,{scale:o.s??.6,opacity:0},{scale:1,opacity:1,duration:o.d??.42,ease:OUT,stagger:o.g??0,...IN},t);
 const fade=(q,t,d=.3,o=1)=>tl.fromTo(q,{opacity:0},{opacity:o,duration:d,ease:"power1.out",...IN},t);
+const lit=(q,t,g=0,d=.14)=>tl.to(q,{opacity:1,duration:d,stagger:g},t);   // a tile or step turns the accent colour: lit("#a .on",t)
+const press=(q,t)=>{tl.to(q,{scale:.92,duration:.09},t).to(q,{scale:1,duration:.22,ease:OUT},t+.09)};
 const out=(q,t,d=.2)=>tl.to(q,{opacity:0,duration:d,ease:"power1.in"},t);
 const draw=(q,t,d=.45,g=0)=>tl.fromTo(q,{strokeDasharray:"1 1",strokeDashoffset:1},{strokeDashoffset:0,duration:d,ease:IO,stagger:g,...IN},t);
 const type=(q,t,d)=>{const e=document.querySelector(q),s=e.dataset.text,o={n:0};tl.to(o,{n:s.length,duration:d,ease:"none",onUpdate(){e.textContent=s.slice(0,Math.round(o.n))}},t)};
