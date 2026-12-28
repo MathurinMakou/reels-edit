@@ -5,8 +5,9 @@
     $PY ~/.claude/skills/reels-shared/tools/cutout.py SRC.mp4 T0 T1 OUT.webm --kind person|ground|both|lift
         [--band 0.36,0.55] [--fps 30000/1001] [--crop X,Y,W,H] [--pick PX,PY] [--jobs 3] [--reuse-mask]
 
-  person  Vision's person segmentation (matte.swift, built once into ~/.cache/reels-edit/bin): the speaker stays
-          opaque, everything else is transparent. Words go behind the head and shoulders.
+  person  the speaker stays opaque, everything else is transparent. Words go behind the head and shoulders. Made by
+          cleanmatte.py (same folder): a clean, steady edge with no rim of the wall on it. If that cannot run, Vision's
+          plain person matte (matte.swift) is used and a note is printed.
   lift    Vision's foreground-instance mask (the "lift subject" in Photos): crisp, smooth edges on a hat, hair or ears
           where the person matte bulges and leaves a halo. Needs --crop (it runs on the crop, about 0.45 s a frame,
           split over --jobs processes). --pick PX,PY (0 to 1 inside the crop, default 0.5,0.45) picks the instance
@@ -87,7 +88,14 @@ def main():
     clk = f"settb={fr.denominator}/{fr.numerator},setpts=N"   # pts = frame number, same timebase on every input
     mask = os.path.splitext(out)[0] + "_mask.mp4"
     mw, mh = (W // 2, H // 2) if max(W, H) > 2000 else (W, H)
-    def person_mask(path):
+    tidy = os.path.splitext(out)[0] + "_clean.mp4"
+
+    def person_mask(path, colour=None):
+        """True when cleanmatte.py made it (then `colour` holds the shot with a clean rim)"""
+        tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cleanmatte.py")
+        if subprocess.run([sys.executable, tool, src, path, "--size", f"{mw}x{mh}", "--from", f"{(f0 - .25) / fps:.5f}", "--dur", f"{(n - .5) / fps:.5f}",
+                           *(["--fg", colour] if colour else [])], stdout=subprocess.DEVNULL).returncode == 0: return True
+        print("  note: the clean cutout did not run, using the plain Vision matte", file=sys.stderr)
         if not os.path.exists(MATTE) or os.path.getmtime(MATTE) < os.path.getmtime(MATTE_SRC):
             os.makedirs(os.path.dirname(MATTE), exist_ok=True)
             subprocess.run(["swiftc", "-O", "-suppress-warnings", MATTE_SRC, "-o", MATTE], check=True)
@@ -151,8 +159,9 @@ def main():
                         "-cpu-used", "4", "-row-mt", "1", "-auto-alt-ref", "0", out], check=True)
         print(json.dumps({"start": round(f0 / fps, 5), "dur": round(n / fps, 5), "frames": n, "out": out, "mask": mask}))
         return
+    clean = False
     if kind == "person":
-        person_mask(mask)
+        clean = person_mask(mask, tidy)
     elif kind == "both":   # the land under the skyline AND the speaker: words sit behind the houses and the speaker
         mp, mg = mask.replace("_mask.mp4", "_mask_p.mp4"), mask.replace("_mask.mp4", "_mask_g.mp4")
         person_mask(mp); ground_mask(mg)
@@ -161,12 +170,13 @@ def main():
                         "-c:v", "libx264", "-crf", "10", mask], check=True)
     else:
         ground_mask(mask)
-    subprocess.run([FF, "-v", "error", "-y", "-i", src, "-i", mask, "-filter_complex",
-                    f"[0:v]select='between(n\\,{f0}\\,{f1 - 1})',{clk},format=yuva444p[c];"
-                    f"[1:v]{clk},scale={W}:{H}:flags=bicubic,format=gray,gblur=sigma=1.2[m];[c][m]alphamerge"
+    subprocess.run([FF, "-v", "error", "-y", "-i", tidy if clean else src, "-i", mask, "-filter_complex",
+                    ("[0:v]" if clean else f"[0:v]select='between(n\\,{f0}\\,{f1 - 1})',") + f"{clk},format=yuva444p[c];"
+                    f"[1:v]{clk},scale={W}:{H}:flags=bicubic,format=gray{'' if clean else ',gblur=sigma=1.2'}[m];[c][m]alphamerge"
                     + (f",crop={crop[2] // 2 * 2}:{crop[3] // 2 * 2}:{crop[0]}:{crop[1]}" if crop else "") + ",format=yuva420p",
                     "-an", "-r", f"{fr.numerator}/{fr.denominator}", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "40M", "-deadline", "good",
                     "-cpu-used", "4", "-row-mt", "1", "-auto-alt-ref", "0", out], check=True)
+    if clean: os.remove(tidy)
     print(json.dumps({"start": round(f0 / fps, 5), "dur": round(n / fps, 5), "frames": n, "out": out, "mask": mask}))
 
 

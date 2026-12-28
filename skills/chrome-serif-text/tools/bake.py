@@ -64,16 +64,20 @@ def main():
     print("plate: face at %s, %d px wide; room above the hair for the words: about %d px" % (face["face"], face["face_w"], face["face"][1] - 0.96 * face["face_w"]))
     if face["face"][1] - 0.74 * face["face_w"] < 560:
         print("  note: there is little wall above the head. The big words will be small or run into the top of the phone; film with more headroom.")
-    g = matte(cfg) + ("[mm]%s,lut=y='clip((val-96)*2.4,0,255)'[m0];[0:v]settb=1/30000,setpts=N*1001,%s,%s,split=2[p0][p1];[p0]format=yuv420p[plate];"
-                      "[p1]format=rgba[c0];[c0][m0]alphamerge,format=yuva420p[cut]" % (crop.replace("crop=", "scale=%d:%d:flags=bicubic,crop=" % (SW, SH), 1), crop, cfg["grade"] or "null"))
+    tidy = P + "/src/_clean.mp4"                          # from cleanmatte.py: the clip with a clean rim, for mode "person"; its matte needs no more softening
+    clean = cfg["mode"] == "person" and os.path.exists(tidy) and os.path.getmtime(tidy) > os.path.getmtime(base)
+    paths = [base, fgm, pm] + ([tidy] if clean else []); look = "settb=1/30000,setpts=N*1001,%s,%s" % (crop, cfg["grade"] or "null")
+    g = matte(cfg) + ("[mm]%s%s[m0];" % (crop.replace("crop=", "scale=%d:%d:flags=bicubic,crop=" % (SW, SH), 1), "" if clean else ",lut=y='clip((val-96)*2.4,0,255)'")
+                      + ("[0:v]%s[p0];[3:v]%s[p1];" % (look, look) if clean else "[0:v]%s,split=2[p0][p1];" % look)
+                      + "[p0]format=yuv420p[plate];[p1]format=rgba[c0];[c0][m0]alphamerge,format=yuva420p[cut]")
     if A.at is not None:
         os.makedirs(P + "/qa/bake", exist_ok=True); o = "%s/qa/bake/sheet_%.2f.jpg" % (P, A.at)
-        ins = [x for p in (base, fgm, pm) for x in ("-ss", "%.3f" % A.at, "-i", p)]
+        ins = [x for p in paths for x in ("-ss", "%.3f" % A.at, "-i", p)]
         subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", g + ";color=c=0xff00c8:s=1080x1920[mg];[mg][cut]overlay=format=auto,scale=540:960[b];[plate]scale=540:960[a];[a][b]hstack[o]",
                         "-map", "[o]", "-frames:v", "1", "-update", "1", "-q:v", "3", o], check=True)
         print("look at", o); return
     V = P + "/assets/v"; os.makedirs(V, exist_ok=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *[x for p in (base, fgm, pm) for x in ("-i", p)], "-filter_complex", g,
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *[x for p in paths for x in ("-i", p)], "-filter_complex", g,
                     "-map", "[plate]", "-c:v", "libx264", "-crf", "15", "-preset", "medium", "-g", "15", "-r", "30000/1001", "-an", V + "/plate.mp4",
                     "-map", "[cut]", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "20", "-row-mt", "1", "-cpu-used", "4", "-auto-alt-ref", "0", "-r", "30000/1001", "-an", V + "/cut.webm"], check=True)
     json.dump(face, open(V + "/plate.json", "w"))

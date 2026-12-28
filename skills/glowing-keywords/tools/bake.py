@@ -106,21 +106,24 @@ def main():
     top = ("[w1]crop=%d:8:0:2,scale=%d:%d:flags=bilinear,gblur=sigma=0.8[top];" % (PW, PW, THp) if cfg["top"] == "stretch"
            else "[w1]crop=%d:%d:0:0,vflip,scale=%d:%d:flags=bilinear,gblur=sigma=26[top];" % (PW, min(FHp, THp), PW, THp))
     e = 1.6 * SW / 3840
+    tidy = P + "/src/_clean.mp4"                             # from cleanmatte.py: the clip with a clean rim, and a matte that needs no more softening
+    clean = os.path.exists(tidy) and os.path.getmtime(tidy) > os.path.getmtime(base)
+    srcs = [base, pm] + ([tidy] if clean else [])
 
     def graph(trim, pad_s):
         tr = (",trim=end_frame=%d" % (F + 1)) if trim else ""
         tp = (",tpad=stop_mode=clone:stop_duration=%.3f" % pad_s) if trim else ""
-        g = "[0:v]setpts=PTS-STARTPTS%s,split=2[v0][v1];" % tr
+        g = ("[0:v]setpts=PTS-STARTPTS%s[v0];[2:v]setpts=PTS-STARTPTS%s[v1];" % (tr, tr)) if clean else "[0:v]setpts=PTS-STARTPTS%s,split=2[v0][v1];" % tr
         g += "[v0]null%s,crop=%d:%d:%d:%d,scale=%d:%d:flags=lanczos" % (tp, CW, cy1 - cy0, x0, cy0, PW, FHp)
         g += (",split=2[w0][w1];" + top + "[top][w0]vstack,format=yuv420p[plate];") if THp > 0 else ",format=yuv420p[plate];"
-        g += ("[1:v]setpts=PTS-STARTPTS%s,format=gray,scale=%d:%d:flags=bicubic,crop=%d:%d:%d:%d,gblur=sigma=%.2f,lut=y='clip((val-96)*2.4,0,255)'[m];"
-              "[v1]crop=%d:%d:%d:%d,format=rgba[c];[c][m]alphamerge,scale=%d:%d:flags=lanczos,format=yuva420p[cut]") % (tr, SW, SH, mw, mh, bx0, by0, e, mw, mh, bx0, by0, ow, oh)
+        g += ("[1:v]setpts=PTS-STARTPTS%s,format=gray,scale=%d:%d:flags=bicubic,crop=%d:%d:%d:%d%s[m];"
+              "[v1]crop=%d:%d:%d:%d,format=rgba[c];[c][m]alphamerge,scale=%d:%d:flags=lanczos,format=yuva420p[cut]") % (tr, SW, SH, mw, mh, bx0, by0, "" if clean else ",gblur=sigma=%.2f,lut=y='clip((val-96)*2.4,0,255)'" % e, mw, mh, bx0, by0, ow, oh)
         return g
 
     if A.at is not None:
         import cv2
         T = P + "/qa/bake"; os.makedirs(T, exist_ok=True); t = "%.2f" % A.at
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", t, "-i", base, "-ss", t, "-i", pm, "-filter_complex", graph(False, 0),
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *[x for p in srcs for x in ("-ss", t, "-i", p)], "-filter_complex", graph(False, 0),
                         "-map", "[plate]", "-frames:v", "1", "-update", "1", "%s/plate_%s.png" % (T, t), "-map", "[cut]", "-frames:v", "1", "-update", "1", "-pix_fmt", "rgba", "%s/cut_%s.png" % (T, t)], check=True)
         pl = cv2.resize(cv2.imread("%s/plate_%s.png" % (T, t)), (gt.W, gt.H), interpolation=cv2.INTER_AREA).astype(np.float32)
         cu = cv2.imread("%s/cut_%s.png" % (T, t), cv2.IMREAD_UNCHANGED)
@@ -150,7 +153,7 @@ def main():
         return
 
     V = P + "/assets/v"; os.makedirs(V, exist_ok=True); os.makedirs(P + "/assets/img", exist_ok=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", base, "-i", pm, "-filter_complex", graph(True, END - HOLD + 0.2),
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *[x for p in srcs for x in ("-i", p)], "-filter_complex", graph(True, END - HOLD + 0.2),
                     "-map", "[plate]", "-c:v", "libx264", "-crf", "15", "-preset", "medium", "-g", "15", "-pix_fmt", "yuv420p", "-an", V + "/plate.mp4",
                     "-map", "[cut]", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "18", "-row-mt", "1", "-cpu-used", "4", "-auto-alt-ref", "0", "-an", V + "/cut_col.webm"], check=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-c:v", "libvpx-vp9", "-i", V + "/cut_col.webm", "-vf", "select=eq(n\\,%d)" % F, "-frames:v", "1", "-update", "1", "-pix_fmt", "rgba", P + "/assets/img/cut_end.png"], check=True)

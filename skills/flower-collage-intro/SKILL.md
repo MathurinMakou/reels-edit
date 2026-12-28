@@ -49,8 +49,10 @@ Tools print what they wrote; each has a docstring with its options.
    (`--from`/`--dur` to take a piece). You get `src/base.mp4`, the audio, `words.txt`, the assets, `bake.json`, a music
    bed and an `index.html` holding the kit and three starter scenes that already render. The film is the clip plus 0.6 s,
    which is the air the closing burn needs.
-2. **Mattes and face.** `$PY $S/tools/prep.py <project>` (about 3 s per second of 4K clip). Writes the subject
+2. **Mattes and face.** `$PY $S/tools/prep.py <project>` (about 10 s plus 7 s per second of 4K clip). Writes the subject
    and person mattes, the eye line into `index.html` (`const FACE`), and a cutout limit just under the chin.
+   The person matte comes from `cleanmatte.py` in reels-shared; look at `qa/matte.jpg`. `"mode": "person"` in `bake.json` is the cleanest
+   cutout: no mic, no chair, no rim of the wall. The default `"subject"` keeps the mic and what the speaker holds.
 3. **Cutout check, then bake.** `$PY $S/tools/bake.py <project> --at 1` and look at `qa/bake/sheet_1.00.jpg`;
    try two or three times across the clip, including a moment with the hands up.
    - Black chair headrest beside the neck: `$PY $S/tools/chairkill.py <project>` (look at `qa/chairkill.jpg`,

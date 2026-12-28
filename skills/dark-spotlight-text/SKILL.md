@@ -43,7 +43,9 @@ Projects go in `$REELS_HOME` (default `~/reels`). Tools print what they wrote; e
    (`--voice voice.wav` for a cleaned voice, `--from`/`--dur` to take a piece, `--no-music` or `--music track.wav`). You get
    `src/base.mp4`, the audio, `words.txt`, `jumps.txt` (where the clip itself jump-cuts), the assets, `bake.json` and an
    `index.html` holding the kit and three starter scenes (wide, black card, close) with placeholder words.
-3. **Mattes and face.** `$PY $S/tools/prep.py ~/reels/<project>` (about 3 s per second of 4K clip).
+3. **Mattes and face.** `$PY $S/tools/prep.py ~/reels/<project>` (about 10 s plus 7 s per second of 4K clip).
+   The person matte comes from `cleanmatte.py` in reels-shared; look at `qa/matte.jpg`. `"mode": "person"` in `bake.json` is the cleanest
+   cutout: no mic, no chair, no rim of the wall. The default `"subject"` keeps the mic and what the speaker holds.
 4. **Framing check, then bake.** `$PY $S/tools/bake.py ~/reels/<project> --at 1` and look at `qa/bake/sheet_1.00.jpg`
    (wide, close, and the cutout on magenta). Try two or three times across the clip, including a moment with the
    hands up. The speaker should be centred, the stretched wall clean, the cutout whole.

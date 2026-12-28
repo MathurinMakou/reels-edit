@@ -2,7 +2,7 @@
 """prep.py <project>: the two Apple Vision mattes and the face position for a flower-collage-intro project.
 
     src/_fg.mp4      subject lift (the speaker plus what touches them: the mic, sometimes the chair), 2560x1440
-    src/_person.mp4  person matte (the speaker only), 1920x1080
+    src/_person.mp4  person matte (the speaker only), from reels-shared/tools/cleanmatte.py; src/_clean.mp4 is the clip with a clean rim
     src/face.json    the face in 2560x1440 px: {cx, cy, w, h} (median of 7 frames)
 
 It also writes the eye line into index.html (the `const FACE = [x, y]` line the camera aims at) and a default `limit_above_y` into bake.json
@@ -12,6 +12,7 @@ so the mic stays and the chair headrest goes). The Swift helpers are built once 
 import json, os, re, statistics, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+CLEAN = os.path.normpath(HERE + "/../../reels-shared/tools/cleanmatte.py")
 BIN = os.path.expanduser("~/.cache/flower-collage-intro")
 FACE_SWIFT = r'''import Vision
 import AppKit
@@ -44,8 +45,16 @@ def main(P):
     P = os.path.abspath(P)
     base = P + "/src/base.mp4"
     assert os.path.exists(base), "no src/base.mp4: run new_intro.py first"
-    fg, pm = build("fgmatte", HERE + "/fgmatte.swift"), build("pmatte", HERE + "/pmatte.swift")
-    for exe, out in ((fg, "_fg.mp4"), (pm, "_person.mp4")):
+    tidy, person = P + "/src/_clean.mp4", P + "/src/_person.mp4"
+    os.makedirs(P + "/qa", exist_ok=True)
+    if all(os.path.exists(x) and os.path.getmtime(x) > os.path.getmtime(base) for x in (tidy, person)):
+        print("_person.mp4 and _clean.mp4 are up to date"); todo = ()
+    elif subprocess.run([sys.executable, CLEAN, base, person, "--fg", tidy, "--sheet", P + "/qa/matte.jpg"]).returncode == 0:
+        print("clean cutout -> _person.mp4, _clean.mp4; look at qa/matte.jpg"); todo = ()
+    else:
+        if os.path.exists(tidy): os.remove(tidy)
+        print("the clean cutout failed (see above): using the older, simpler matte"); todo = ((build("pmatte", HERE + "/pmatte.swift"), "_person.mp4"),)
+    for exe, out in ((build("fgmatte", HERE + "/fgmatte.swift"), "_fg.mp4"), *todo):
         if os.path.exists(P + "/src/" + out) and os.path.getmtime(P + "/src/" + out) > os.path.getmtime(base):
             print(out, "is up to date"); continue
         print("matte ->", out)

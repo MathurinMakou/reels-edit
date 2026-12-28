@@ -14,12 +14,22 @@ S=~/.claude/skills/reels-shared
 |---|---|
 | Word timings `[{"w","s","e"}]` | `$PY $S/tools/transcribe.py clip.mp4 -o words.json` |
 | What the phone hides on a 9:16 video | `$PY $S/tools/phoneview.py reel.mp4 --n 8 -o phone.jpg` (rule: `docs/safe-area.md`) |
+| A clean matte of the speaker, plus the clip with no rim of the wall on their edge | `$PY $S/tools/cleanmatte.py clip.mp4 matte.mp4 --fg clean.mp4 --sheet look.jpg` |
 | The speaker as a transparent webm | `$PY $S/tools/cutout.py clip.mp4 T0 T1 out.webm --kind person` |
 | A picture from an image model, cutouts included | `$PY $S/tools/picture.py make "a brass bell" bell.webp --cutout` (read `docs/pictures.md` first) |
 | Make the sound and music files again | `python3 $S/tools/make_sounds.py` |
 | Make the burns again | `$PY $S/tools/make_burns.py` |
 
 Read the words after transcribing: names and numbers are where it slips, and every style lands each word on the frame it is spoken.
+
+## The cutout
+
+`cleanmatte.py` is the one cutout tool. Apple Vision finds the person; the rest is what makes it clean: it lines the edge up with the real edge in the picture, holds it
+still where the picture is still, takes the wall colour off it, and on a tripod shot learns the empty room so the mic goes too. Merge the matte with the `--fg` file, not
+with the original clip, and add no blur or contrast. Give it the whole camera frame and crop afterwards. It takes about 7 s per second of 4K clip.
+
+What it cannot do: a very fast hand can lose a bit of sleeve for a frame, dark clothes on a dark chair have no edge to find, a chair or a lit thing right beside the head can leave a sliver, and someone bent over with no face showing is
+missed by Vision itself. Always look at the sheet.
 
 ## The kit
 

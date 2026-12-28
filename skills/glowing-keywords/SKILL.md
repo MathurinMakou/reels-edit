@@ -33,7 +33,8 @@ Projects go in `$REELS_HOME` (default `~/reels`). Each tool has a docstring with
 2. **Scaffold.** `$PY $S/tools/new_film.py ~/reels/<project> --clip clip.mp4 --words words.json` (`--voice voice.wav` for a
    cleaned voice, `--music track.wav` or `--no-music`). It prints the jump cuts it found inside the clip and writes a
    starter film from the first words.
-3. **Matte and face.** `$PY $S/tools/prep.py ~/reels/<project>`. Look at `qa/endframes.jpg` and pick the last frame
+3. **Matte and face.** `$PY $S/tools/prep.py ~/reels/<project>` (about 10 s plus 7 s per second of 4K clip). Look at
+   `qa/matte.jpg` (the cutout on magenta, made by `cleanmatte.py` in reels-shared), then at `qa/endframes.jpg` and pick the last frame
    with the eyes open before any shot change.
 4. **Check, then bake.** `$PY $S/tools/bake.py ~/reels/<project> --at 4` and look at `qa/bake/check_4.00.jpg` (yellow
    head mask on the head, white word band clear of the hair, seam under 3). Try two or three times across the clip.

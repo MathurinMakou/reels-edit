@@ -80,18 +80,20 @@ def main():
         crop = [round(face["cx"] * q - FX * cw), round(face["cy"] * q - FY * ch), int(round(cw)) // 2 * 2, int(round(ch)) // 2 * 2]
     cx, cy, cw, ch = crop
     ML, MT, MR, MB = max(0, -cx), max(0, -cy), max(0, cx + cw - SW), max(0, cy + ch - SH)
-    k = SW / 3840
+    tidy = P + "/src/_clean.mp4"                             # from cleanmatte.py: the clip with a clean rim, for mode "person"; its matte needs no more softening
+    clean = cfg["mode"] == "person" and os.path.exists(tidy) and os.path.getmtime(tidy) > os.path.getmtime(base)
+    paths = [base, fgm, pm] + ([kp] if has_keep else []) + ([tidy] if clean else [])
+    hi = "[%d:v]" % (len(paths) - 1); edge = "" if clean else ",gblur=sigma=%.2f,lut=y='clip((val-96)*2.4,0,255)'" % (1.6 * SW / 3840)
     FG = matte_graph(cfg, has_keep) + (
-        "[mm]scale={SW}:{SH}:flags=bicubic,gblur=sigma={e:.2f},lut=y='clip((val-96)*2.4,0,255)'[m0];"
-        "[0:v]settb=1/30000,setpts=N*1001,format=gbrp,{subj},format=rgba[c0a];"
+        "[mm]scale={SW}:{SH}:flags=bicubic{edge}[m0];"
+        "{hi}settb=1/30000,setpts=N*1001,format=gbrp,{subj},format=rgba[c0a];"
         "[c0a][m0]alphamerge,pad={pw}:{ph}:{ML}:{MT}:color=black@0,crop={cw}:{ch}:{px}:{py},scale={OW}:{OH}:flags=lanczos,format=yuva420p[cut]"
-    ).format(SW=SW, SH=SH, e=1.6 * k, subj=cfg["subject"], pw=SW + ML + MR, ph=SH + MT + MB, ML=ML, MT=MT, cw=cw, ch=ch, px=cx + ML, py=cy + MT, OW=OW, OH=OH)
+    ).format(SW=SW, SH=SH, edge=edge, hi=hi if clean else "[0:v]", subj=cfg["subject"], pw=SW + ML + MR, ph=SH + MT + MB, ML=ML, MT=MT, cw=cw, ch=ch, px=cx + ML, py=cy + MT, OW=OW, OH=OH)
     meta = {"source": [SW, SH], "crop": crop, "size": [OW, OH], "mode": cfg["mode"], "box": {"left": -104, "top": 805}}
     if face:
         fxp, fyp, fwp = (face["cx"] * q - cx) / cw, (face["cy"] * q - cy) / ch, face["w"] * q / cw
         meta["face_in_cut"] = [round(fxp, 3), round(fyp, 3)]
         meta["face_on_screen"] = {"cx": round(-104 + fxp * OW), "cy": round(805 + fyp * OH), "hair_top_y": round(805 + fyp * OH - 0.95 * fwp * OW)}
-    paths = [base, fgm, pm] + ([kp] if has_keep else [])
     if A.at is not None:
         T = P + "/qa/cutout"; os.makedirs(T, exist_ok=True); t = "%.2f" % A.at
         sk = [x for p in paths for x in ("-ss", t, "-i", p)]

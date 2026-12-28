@@ -50,7 +50,9 @@ Projects go in `$REELS_HOME` (default `~/reels`). Tools print what they wrote; e
    on the last word, so the last frame holds under silence, the ending is not clipped and the last scene is not
    under 2 s). You get `src/base.mp4`, the audio, `words.txt`, the assets, `cutout.json` and
    an `index.html` holding the kit and three starter scenes. The film is exactly as long as the clip.
-3. **Mattes and face.** `$PY $S/tools/prep.py ~/reels/<project>` (about 3 s per second of 4K clip).
+3. **Mattes and face.** `$PY $S/tools/prep.py ~/reels/<project>` (about 10 s plus 7 s per second of 4K clip).
+   The person matte comes from `cleanmatte.py` in reels-shared; look at `qa/matte.jpg`. `"mode": "person"` in `cutout.json` is the cleanest
+   cutout: no mic, no chair, no rim of the wall. The default `"subject"` keeps the mic and what the speaker holds.
 4. **Cutout check, then bake.** `$PY $S/tools/cutout.py ~/reels/<project> --at 1` and look at
    `qa/cutout/sheet_1.00.jpg`: the head centred with the hair top near y 910, clean edges, the mic whole or wholly
    gone. Try two or three moments, including one with the hands up.

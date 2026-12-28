@@ -33,7 +33,7 @@ Do not copy the example's nine scenes in order.
 1. **Start.** `$R new my-reel CLIP`, then `$R listen my-reel` for every word with its time.
 2. **Takes** in `reel.json`: `[name, first second, last second]`, one per sentence, cut in real pauses. Each take gets its own crop on the face, so split a long take where the speaker leans.
 3. **Cut.** `$R cut my-reel`. Crop, voice, word times, the cutout. It prints where the picture jumps inside a take (a cut already in the clip): split the take there.
-   Look at `qa/cutsheet.jpg` for holes in the cutout.
+   Look at `qa/cutsheet.jpg` for holes in the cutout. A tripod shot gives the cleanest one: the tool learns the empty room from your takes and drops the mic.
 4. **Plan.** One line per scene: what is said, speaker or graphic, which entrance, which change into it. A graphic pictures what is being said; it never repeats the headline.
 5. **Scenes.** Write `scenes.py`. `f.at("word", n)` is when a word is said the n-th time: contractions are their own word, punctuation is ignored, so check `n` against the printed list.
 6. **Look.** `$R build my-reel`, `$R check my-reel`, `$R sheet my-reel`, then `$R snap my-reel 1.3,4.6` for full stills and `$R strip my-reel 4.0` for every frame round a change. Look at each one.
@@ -66,7 +66,7 @@ an image tool already connected to Claude. Read `~/.claude/skills/reels-shared/d
 ## Files
 
 ```
-tools/reel       every step (`reel` alone prints help); tools/reel.py is the code, pmatte.swift the cutout, make_assets.py the headline fonts and four extra sounds
+tools/reel       every step (`reel` alone prints help); tools/reel.py is the code, pmatte.swift the fallback cutout (the usual one is cleanmatte.py in reels-shared), make_assets.py the headline fonts and four extra sounds
 engine/          kit.css, kit.js (motion), parts.py (scene parts), tall.py (the tall letters)
 starter/         the plain scene a new project begins with; it only proves the pipeline runs
 docs/style.md    the look in numbers, every part, the sound plan, what breaks

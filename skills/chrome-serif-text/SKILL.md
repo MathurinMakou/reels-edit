@@ -38,7 +38,9 @@ Projects go in `$REELS_HOME` (default `~/reels`).
    (`--voice voice.wav` for a cleaned voice, `--from`/`--dur` to take a piece, `--no-music` or `--music track.wav`). You get
    `words.txt`, `jumps.txt` (the clip's own jump cuts), `bake.json` and a `plan.json` that is the example stretched to
    your clip, still with the example's words.
-3. **Mattes and face.** `$PY $S/tools/prep.py ~/reels/<project>`.
+3. **Mattes and face.** `$PY $S/tools/prep.py ~/reels/<project>` (about 10 s plus 7 s per second of 4K clip).
+   The person matte comes from `cleanmatte.py` in reels-shared; look at `qa/matte.jpg`. `"mode": "person"` in `bake.json` is the cleanest
+   cutout: no mic, no chair, no rim of the wall. The default `"subject"` keeps the mic and what the speaker holds.
 4. **Framing check, then bake.** `$PY $S/tools/bake.py ~/reels/<project> --at 1`, look at `qa/bake/sheet_1.00.jpg` (the plate,
    and the cutout on magenta: a clean hair edge matters most). Try a second time with the head turned. Framing, grade and
    cutout settings are in `bake.json`. Then `$PY $S/tools/bake.py ~/reels/<project>`.

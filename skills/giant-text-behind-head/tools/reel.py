@@ -122,13 +122,28 @@ def cut():
     g = -16 - lufs("src/voice_raw.wav")[0]; ff("-i", "src/voice_raw.wav", "-af", f"volume={g:.2f}dB,alimiter=limit=0.8:level=false", "assets/audio/voice.wav")
     ex2 = ThreadPoolExecutor(1); heard = ex2.submit(hear, "assets/audio/voice.wav", c.get("names_said", ""))      # while the matte runs
     # matte: the person only, so the headline sits between them and the room
-    pm = swift("pmatte916", f"{SK}/tools/pmatte.swift"); r = out(*LOCK, pm, "assets/v/person.mp4", "src/matte.mp4", "--smooth", "0.12")
-    if r.returncode: die("matte failed: " + r.stderr[-300:])
+    # all takes as the camera filmed them, in one clip: the tool learns the empty room (mic, chair) from every take together, and the 9:16 crop is taken afterwards
+    key = json.dumps([[c["clip"], s["in"], s["frames"]] for s in segs]); kf = "src/whole.key"; fresh = os.path.exists(kf) and open(kf).read() == key and all(os.path.exists(f"src/whole{x}.mp4") for x in ("_person", "_clean"))
+    def whole(s): ff("-hwaccel", "videotoolbox", "-ss", f"{s['in'] + .002:.4f}", "-i", c["clip"], "-an", "-vf", "fps=30000/1001,tpad=stop_mode=clone:stop_duration=2", "-frames:v", s["frames"], "-c:v", "libx264", "-preset", "veryfast", "-crf", 14, "-g", 15, "-pix_fmt", "yuv420p", *CODE, f"src/{s['name']}_whole.mp4")
+    if not fresh:
+        with ThreadPoolExecutor(3) as ex: list(ex.map(whole, segs))
+        open("src/list_whole.txt", "w").write("".join(f"file '{s['name']}_whole.mp4'\n" for s in segs)); ff("-f", "concat", "-i", "src/list_whole.txt", "-c", "copy", "src/whole.mp4")
+        for s in segs: os.remove(f"src/{s['name']}_whole.mp4")
+    clean = fresh or out(sys.executable, os.path.normpath(f"{SK}/../reels-shared/tools/cleanmatte.py"), "src/whole.mp4", "src/whole_person.mp4", "--fg", "src/whole_clean.mp4").returncode == 0
+    if clean:                                                             # the clip with a clean rim, and a finished matte that needs no softening
+        if not fresh: open(kf, "w").write(key); os.remove("src/whole.mp4")
+        X = str(segs[-1]["x"]); n = sum(s["frames"] for s in segs)
+        for s in segs[-2::-1]: n = round(s["start"] / F) + s["frames"]; X = f"if(lt(n\\,{n})\\,{s['x']}\\,{X})"
+        for k, o in (("person", "src/matte.mp4"), ("clean", "src/_clean916.mp4")):
+            ff("-i", f"src/whole_{k}.mp4", "-vf", f"scale={SW}:{SH}:flags=bicubic,crop={CW}:{SH}:{X}:0" + (",scale=1080:1920" if k == "person" else ""), "-c:v", "libx264", "-preset", "veryfast", "-crf", 10, "-g", 15, "-pix_fmt", "yuv420p", *CODE, o)
+    else:
+        print("note: the clean cutout failed, so this uses the older, simpler matte"); pm = swift("pmatte916", f"{SK}/tools/pmatte.swift"); r = out(*LOCK, pm, "assets/v/person.mp4", "src/matte.mp4", "--smooth", "0.12")
+        if r.returncode: die("matte failed: " + r.stderr[-300:])
     tick("matte (and any wait for other renders)")
     N = sum(s["frames"] for s in segs); q = 15 * -(-N // 45)              # three pieces at once, joined without re-encoding
     def piece(k):
         a = k * q; n = min(q, N - a)
-        if n > 0: ff("-ss", f"{a * F:.5f}", "-i", "assets/v/person.mp4", "-ss", f"{a * F:.5f}", "-i", "src/matte.mp4", "-filter_complex", "[0:v]setpts=N/(30000/1001)/TB,scale=1080:1920:flags=lanczos,format=rgba[c];[1:v]setpts=N/(30000/1001)/TB,format=gray,scale=1080:1920,gblur=sigma=0.9,lut=y='clip((val-88)*2.1,0,255)'[m];[c][m]alphamerge,format=yuva420p[v]", "-map", "[v]", "-r", "30000/1001", "-frames:v", n, "-c:v", "libvpx-vp9", "-b:v", 0, "-crf", 18, "-row-mt", 1, "-threads", 3, "-cpu-used", 6, "-deadline", "good", "-auto-alt-ref", 0, "-g", 15, f"src/cut{k}.webm")
+        if n > 0: ff("-ss", f"{a * F:.5f}", "-i", "src/_clean916.mp4" if clean else "assets/v/person.mp4", "-ss", f"{a * F:.5f}", "-i", "src/matte.mp4", "-filter_complex", "[0:v]setpts=N/(30000/1001)/TB,scale=1080:1920:flags=lanczos,format=rgba[c];[1:v]setpts=N/(30000/1001)/TB,format=gray,scale=1080:1920" + ("" if clean else ",gblur=sigma=0.9,lut=y='clip((val-88)*2.1,0,255)'") + "[m];[c][m]alphamerge,format=yuva420p[v]", "-map", "[v]", "-r", "30000/1001", "-frames:v", n, "-c:v", "libvpx-vp9", "-b:v", 0, "-crf", 18, "-row-mt", 1, "-threads", 3, "-cpu-used", 6, "-deadline", "good", "-auto-alt-ref", 0, "-g", 15, f"src/cut{k}.webm")
         return f"file 'cut{k}.webm'\n" if n > 0 else ""
     with ThreadPoolExecutor(3) as ex: open("src/list_cut.txt", "w").write("".join(ex.map(piece, range(3))))
     ff("-f", "concat", "-i", "src/list_cut.txt", "-c", "copy", "assets/v/cut.webm"); tick("cutout")

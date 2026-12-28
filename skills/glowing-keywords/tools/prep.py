@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """prep.py <project>: the person matte, the face position and the end-frame strip for a glowing-keywords project.
 
-    src/_person.mp4      person matte (the speaker only, white on black), 1920x1080, Apple Vision, about 1.5 s per second of 4K
+    src/_person.mp4      person matte (the speaker only, white on black), from reels-shared/tools/cleanmatte.py, about 7 s per second of 4K
+    src/_clean.mp4       the clip with no rim of the wall on the speaker's edge
     src/face.json        the face in source px: {cx, cy, w, h, eye_y} (median of 7 frames; Vision's box runs brow to chin)
     qa/endframes.jpg     the eyes on the last 24 frames, numbered. Pick the last frame where the eyes are open and the
                          shot has not changed, and bake with --freeze N if it is not the last one.
@@ -11,6 +12,7 @@ The Swift helpers are built once in ~/.cache/glowing-keywords.
 import json, os, statistics, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+CLEAN = os.path.normpath(HERE + "/../../reels-shared/tools/cleanmatte.py")
 sys.path.insert(0, HERE)
 import gt  # noqa: E402
 
@@ -46,11 +48,15 @@ def main(P):
     base = P + "/src/base.mp4"
     assert os.path.exists(base), "no src/base.mp4: run new_film.py first"
     SW, SH, N = gt.probe(base)
-    pm = P + "/src/_person.mp4"
-    if os.path.exists(pm) and os.path.getmtime(pm) > os.path.getmtime(base):
-        print("_person.mp4 is up to date")
+    pm, tidy = P + "/src/_person.mp4", P + "/src/_clean.mp4"
+    os.makedirs(P + "/qa", exist_ok=True)
+    if all(os.path.exists(x) and os.path.getmtime(x) > os.path.getmtime(base) for x in (pm, tidy)):
+        print("_person.mp4 and _clean.mp4 are up to date")
+    elif subprocess.run([sys.executable, CLEAN, base, pm, "--fg", tidy, "--sheet", P + "/qa/matte.jpg"]).returncode == 0:
+        print("clean cutout -> _person.mp4, _clean.mp4; look at qa/matte.jpg")
     else:
-        print("matte -> _person.mp4")
+        if os.path.exists(tidy): os.remove(tidy)
+        print("the clean cutout failed (see above): using the older, simpler matte -> _person.mp4")
         r = subprocess.run([build("pmatte", HERE + "/pmatte.swift"), base, pm, "--smooth", "0.12"], capture_output=True, text=True)
         print((r.stdout.strip().splitlines() or [r.stderr.strip()])[-1])
     tmp, shots = tempfile.mkdtemp(), []

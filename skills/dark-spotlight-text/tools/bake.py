@@ -124,7 +124,10 @@ def main():
     assert abs(SW / SH - 16 / 9) < 0.02, "the source must be 16:9 (it is %dx%d)" % (SW, SH)
     q = SW / 2560
     f = json.load(open(fj)); cx, cy, fw = f["cx"] * q, f["cy"] * q, f["w"] * q
-    paths = [base, fgm, pm] + ([kp] if has_keep else [])
+    tidy = P + "/src/_clean.mp4"                             # from cleanmatte.py: the clip with a clean rim, for mode "person"; its matte needs no more softening
+    clean = cfg["mode"] == "person" and os.path.exists(tidy) and os.path.getmtime(tidy) > os.path.getmtime(base)
+    paths = [base, fgm, pm] + ([kp] if has_keep else []) + ([tidy] if clean else [])
+    hi = "[%d:v]" % (len(paths) - 1); edge = "" if clean else ",gblur=sigma=%.2f,lut=y='clip((val-96)*2.4,0,255)'" % (1.6 * SW / 3840)
     ins = [x for p in paths for x in ("-i", p)]
 
     W = frame_wide(SW, SH, cx, cy, fw, cfg["wide"])
@@ -144,12 +147,12 @@ def main():
     else:
         wide += ",format=yuv420p[wide]"
     FG = matte_graph(cfg, has_keep) + (
-        "[mm]scale={SW}:{SH}:flags=bicubic,gblur=sigma={e:.2f},lut=y='clip((val-96)*2.4,0,255)'[m0];"
-        "[0:v]setpts=PTS-STARTPTS,split=3[b0][b1][b2];"
+        "[mm]scale={SW}:{SH}:flags=bicubic{edge}[m0];"
+        + ("[0:v]setpts=PTS-STARTPTS,split=2[b0][b1];{hi}setpts=PTS-STARTPTS[b2];" if clean else "[0:v]setpts=PTS-STARTPTS,split=3[b0][b1][b2];") +
         "[b0]crop={csw}:{csh}:{csx}:{csy},scale=1080:1920:flags=lanczos,format=yuv420p[close];"
         "{wide};"
         "[b2]format=rgba[c0];[c0][m0]alphamerge,crop={kw}:{kh}:{kx}:{ky},scale={OW}:{OH}:flags=lanczos,format=yuva420p[cut]"
-    ).format(SW=SW, SH=SH, e=1.6 * SW / 3840, csw=csw, csh=csh, csx=csx, csy=csy, wide=wide, kw=kw, kh=kh, kx=kx, ky=ky, OW=OW, OH=OH)
+    ).format(SW=SW, SH=SH, edge=edge, hi=hi, csw=csw, csh=csh, csx=csx, csy=csy, wide=wide, kw=kw, kh=kh, kx=kx, ky=ky, OW=OW, OH=OH)
 
     meta = {"source": [SW, SH], "face_source": [round(cx), round(cy), round(fw)], "wide": W, "close": C, "cut_crop": [kx, ky, kw, kh], "cut_size": [OW, OH], "css": V}
     print("wide : face at %s, %d px wide (target y %d, %d wide)%s" % (W["face"], W["face_w"], cfg["wide"]["face_y"], cfg["wide"]["face_w"],

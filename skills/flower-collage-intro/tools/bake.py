@@ -84,7 +84,10 @@ def main():
         assert os.path.exists(f), "missing %s: run prep.py first" % f
     has_keep = os.path.exists(kp)
     SW, SH = probe(base)
-    paths = [base, fgm, pm] + ([kp] if has_keep else [])
+    tidy = P + "/src/_clean.mp4"                             # from cleanmatte.py: the clip with a clean rim, for mode "person"; its matte needs no more softening
+    clean = cfg["mode"] == "person" and os.path.exists(tidy) and os.path.getmtime(tidy) > os.path.getmtime(base)
+    paths = [base, fgm, pm] + ([kp] if has_keep else []) + ([tidy] if clean else [])
+    hi = "[%d:v]" % (len(paths) - 1); edge = "" if clean else ",gblur=sigma=%.2f,lut=y='clip((val-96)*2.4,0,255)'" % (1.6 * SW / 3840)
     ins = [x for p in paths for x in ("-i", p)]
     crop = cfg["crop"] or find_crop(P, cfg, ins, has_keep, SW, SH)
     cx, cy, cw, ch = crop
@@ -94,8 +97,8 @@ def main():
     k = SW / 3840
     r, gch, b = cfg["accent"]
     FG = matte_graph(cfg, has_keep) + (
-        "[mm]scale={SW}:{SH}:flags=bicubic,gblur=sigma={e:.2f},lut=y='clip((val-96)*2.4,0,255)',split=2[m0][m2];"
-        "[0:v]setpts=PTS-STARTPTS,format=gbrp,split=3[b0][b1][b2];"
+        "[mm]scale={SW}:{SH}:flags=bicubic{edge},split=2[m0][m2];"
+        + ("[0:v]setpts=PTS-STARTPTS,format=gbrp[b0];{hi}setpts=PTS-STARTPTS,format=gbrp,split=2[b1][b2];" if clean else "[0:v]setpts=PTS-STARTPTS,format=gbrp,split=3[b0][b1][b2];") +
         "[b0]scale=2560:1440:flags=lanczos,{navy}[bg];"
         "[b1]{subj},format=rgba[c0a];[c0a][m0]alphamerge,scale=2560:1440:flags=lanczos[fgs];"
         "[bg][fgs]overlay=format=auto,format=yuv420p[foot];"
@@ -105,7 +108,7 @@ def main():
         "[a1]lutrgb=r=255:g=255:b=255,split=2[w0][w1];[w0][om0]alphamerge[wl];"
         "[w1]lutrgb=r={r}:g={g}:b={b}[cy];[om1]pad={sw}:{sh}:{sx}:{sy}:black,crop={OW}:{OH}:0:0[sm];[cy][sm]alphamerge[sh];"
         "[sh][wl]overlay=format=auto[t1];[t1][a2]overlay=format=auto,fps=30000/2002,fps=30000/1001,format=yuva420p[cutbw]"
-    ).format(SW=SW, SH=SH, e=1.6 * k, navy=cfg["navy"], subj=cfg["subject"], bw=cfg["bw"], pw=SW + ML + MR, ph=SH + MT, ML=ML, MT=MT,
+    ).format(SW=SW, SH=SH, edge=edge, hi=hi, navy=cfg["navy"], subj=cfg["subject"], bw=cfg["bw"], pw=SW + ML + MR, ph=SH + MT, ML=ML, MT=MT,
              cw=cw, ch=ch, px=cx + ML, py=cy + MT, OW=OW, OH=OH, o1=5 * s, r=r, g=gch, b=b,
              sw=OW + int(26 * s), sh=OH + int(18 * s), sx=int(26 * s), sy=int(18 * s))
     meta = {"source": [SW, SH], "crop": crop, "size": [OW, OH], "mode": cfg["mode"]}
